@@ -68,12 +68,12 @@ function draw() {
   } else if (S.phase === 'correction') {
     const it = S.item, a = S.me.answer;
     const ok = a === it.rep;
-    m.innerHTML = `<div class="center">
-      <div class="hint">Correction ${S.ci + 1} / ${S.n}</div>
-      <div class="res">${a === undefined ? '⏳' : ok ? '✅' : '❌'}</div>
-      <p class="big">Réponse : <b class="${it.rep ? 'vrai' : 'faux'}">${it.rep ? 'VRAI' : 'FAUX'}</b></p>
-      <p class="mute">${a === undefined ? 'Vous n\'avez pas répondu.' : `Vous avez répondu ${a ? 'VRAI' : 'FAUX'}.`}</p>
-      <p class="hint">L'explication est sur la télé.</p></div>`;
+    m.innerHTML = `<div class="hint">Correction ${S.ci + 1} / ${S.n}${it.rub ? ' · ' + esc(it.rub) : ''}</div>
+      <div class="stmt">${esc(it.texte)}</div>
+      <div class="corrline"><span class="res">${a === undefined ? '⏳' : ok ? '✅' : '❌'}</span>
+        <span><span class="big">Réponse : <b class="${it.rep ? 'vrai' : 'faux'}">${it.rep ? 'VRAI' : 'FAUX'}</b></span><br>
+        <span class="mute">${a === undefined ? 'Vous n\'avez pas répondu.' : `Vous avez répondu ${a ? 'VRAI' : 'FAUX'}.`}</span></span></div>
+      ${it.expl ? `<div class="expl">${esc(it.expl)}</div>` : ''}`;
   } else if (S.phase === 'ranking') {
     const mine = S.ranking.find(r => r.me);
     m.innerHTML = `<div class="center">

@@ -18,7 +18,7 @@ Chaque `git push` sur `main` redéploie.
 3. **Relire** : thème, rubriques, affirmations, réponse VRAI/FAUX et explication sont modifiables. Les réponses sont visibles à cette étape.
 4. **✔ Valider et afficher le QR code** : grand QR code, les prénoms s'affichent au fur et à mesure.
 5. **▶ Lancer le quiz** une fois tout le monde connecté : chaque affirmation dure 1 min (réglable), lecture comprise. Les joueurs peuvent changer d'avis jusqu'à la fin du temps ; dès que tout le monde a répondu, on passe à la suivante (2 s plus tard). Boutons « ⏸ Pause » (ou touche P / Espace : chrono figé), « +30 s » et « Question suivante ». L'affirmation s'affiche aussi sur chaque téléphone, au-dessus des boutons VRAI / FAUX. Le bouton **📱 QR code** (ou la touche Q) réaffiche le QR code à tout moment pour un retardataire.
-6. **Correction** affirmation par affirmation (bonne réponse, explication RF, qui a eu bon), avec ◀ ▶ ou les flèches du clavier, puis **classement** : 1 point par bonne réponse, ex æquo au même rang.
+6. **Correction** affirmation par affirmation (bonne réponse, explication RF, qui a eu bon ; sur les téléphones : l'affirmation, la bonne réponse, sa propre réponse et l'explication), avec ◀ ▶ ou les flèches du clavier, puis **classement** : 1 point par bonne réponse, ex æquo au même rang.
 
 **⏹ Partie…** (pendant le quiz, la correction ou le classement) : terminer ici (correction et classement des affirmations déjà jouées), recommencer depuis la question 1, arrêter et revenir au QR code, changer de quiz en gardant les joueurs, ou nouvelle partie (nouveau QR code).
 

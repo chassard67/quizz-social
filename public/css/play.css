@@ -25,3 +25,6 @@ ol.rk li.me { color: var(--acc); font-weight: 800; }
 
 .stmt { font-size: 1.1em; line-height: 1.35; font-weight: 600; background: var(--panel); border-radius: 14px; padding: 14px; max-height: 38dvh; overflow: auto; }
 .pauseBanner { text-align: center; font-weight: 900; color: var(--warn); font-size: 1.4em; }
+.corrline { display: flex; align-items: center; gap: 14px; }
+.corrline .res { font-size: 3em; }
+.expl { background: var(--panel); border-radius: 14px; padding: 14px; line-height: 1.45; color: #D5DDEB; overflow: auto; }
