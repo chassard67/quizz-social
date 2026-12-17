@@ -54,10 +54,12 @@ function draw() {
       <p class="mute big">${S.theme ? esc(S.theme) + '<br>' : ''}Le quiz va bientôt commencer.<br>Regardez la télé !</p>
       <p class="hint">Gardez cette page ouverte.</p></div>`;
   } else if (S.phase === 'question') {
-    m.innerHTML = `<div class="hint">Question ${S.qi + 1} / ${S.n}</div>
+    m.innerHTML = `<div class="hint">Question ${S.qi + 1} / ${S.n}${S.item.rub ? ' · ' + esc(S.item.rub) : ''}</div>
       <div class="timer" id="tbar"><i></i></div>
+      <div class="stmt">${esc(S.item.texte)}</div>
+      <div id="pauseBanner" class="pauseBanner hidden">⏸ Pause</div>
       <div class="vf" id="vf"><button class="v" data-v="1">VRAI</button><button class="f" data-v="0">FAUX</button></div>
-      <div class="hint" id="hint">Lisez l'affirmation sur la télé.</div>`;
+      <div class="hint" id="hint"></div>`;
     $('#vf').onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       if (navigator.vibrate) navigator.vibrate(30);
@@ -88,7 +90,7 @@ function update() {
     vf.classList.toggle('dim', a !== undefined);
     vf.querySelector('.v').classList.toggle('on', a === true);
     vf.querySelector('.f').classList.toggle('on', a === false);
-    $('#hint').textContent = a === undefined ? 'Lisez l\'affirmation sur la télé.' : S.hurry ? 'Tout le monde a répondu : question suivante !' : 'Réponse enregistrée. Vous pouvez changer d\'avis jusqu\'à la fin du temps.';
+    $('#hint').textContent = a === undefined ? 'Vrai ou faux ?' : S.hurry ? 'Tout le monde a répondu : question suivante !' : 'Réponse enregistrée. Vous pouvez changer d\'avis jusqu\'à la fin du temps.';
   }
 }
 
@@ -96,8 +98,9 @@ function frame() {
   requestAnimationFrame(frame);
   if (!S || S.phase !== 'question') return;
   const bar = $('#tbar'); if (!bar) return;
-  const left = Math.max(0, S.endsAt - serverNow()), total = Math.max(S.endsAt - S.startAt, S.duration * 1000);
-  bar.firstElementChild.style.width = (100 * left / total).toFixed(2) + '%';
+  const left = S.paused ? S.paused.left : Math.max(0, S.endsAt - serverNow());
+  bar.firstElementChild.style.width = Math.min(100, 100 * left / (S.duration * 1000)).toFixed(2) + '%';
+  const pb = $('#pauseBanner'); if (pb) pb.classList.toggle('hidden', !S.paused);
   bar.classList.toggle('low', left <= 10000);
   const vf = $('#vf'); if (vf && left <= 0) vf.querySelectorAll('button').forEach(b => { b.disabled = true; });
 }

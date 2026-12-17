@@ -86,3 +86,12 @@ main { flex: 1; min-height: 0; display: flex; }
 #qrOverlay { position: fixed; inset: 0; background: #000a; display: grid; place-items: center; z-index: 30; cursor: pointer; }
 #qrOverlay .qrbox { width: min(34em, 70vh); padding: 1.4em; }
 #qrOverlay .qrbox .url { font-size: 1.5em; }
+
+.q .stmt { position: relative; }
+.pauseBanner { text-align: center; font-size: 2.4em; font-weight: 900; color: var(--warn); letter-spacing: .1em; margin-bottom: .4em; animation: blink 1.2s infinite; }
+@keyframes blink { 50% { opacity: .35; } }
+#menuOverlay { position: fixed; inset: 0; background: #000b; display: grid; place-items: center; z-index: 40; }
+#menuOverlay .menu { background: var(--panel); border-radius: var(--r); padding: 1.4em; width: min(36em, 90vw); display: flex; flex-direction: column; gap: .6em; }
+#menuOverlay .menu h2 { margin: 0 0 .3em; }
+#menuOverlay .menu button { text-align: left; display: flex; flex-direction: column; gap: .2em; padding: .8em 1em; }
+#menuOverlay .menu button span { font-size: .85em; }

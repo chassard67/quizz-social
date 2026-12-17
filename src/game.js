@@ -6,7 +6,7 @@ const str = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 export function createGame(code, now) {
   return { code, createdAt: now, lastAt: now, hostKey: null, phase: 'lobby', quiz: null, duration: 60,
-    qi: 0, startAt: 0, endsAt: 0, hurry: false, ci: 0, players: {}, order: [], answers: [] };
+    qi: 0, startAt: 0, endsAt: 0, hurry: false, paused: null, limit: null, ci: 0, players: {}, order: [], answers: [] };
 }
 
 export function cleanQuiz(q) {
@@ -18,6 +18,8 @@ export function cleanQuiz(q) {
   return { theme: str(q.theme, 200), source: str(q.source, 500), items };
 }
 
+// nombre d'affirmations réellement jouées (partie arrêtée avant la fin : on ne corrige que celles-là)
+export const played = s => (s.quiz ? (s.limit ?? s.quiz.items.length) : 0);
 export const quizReady = q => !!(q && q.items.length && q.items.every(it => it.rep !== null));
 
 export function scores(s) {
@@ -25,6 +27,7 @@ export function scores(s) {
   for (const pid of s.order) out[pid] = 0;
   if (!s.quiz) return out;
   s.answers.forEach((ans, i) => {
+    if (i >= played(s)) return;
     const it = s.quiz.items[i];
     if (!it || !ans) return;
     for (const [pid, v] of Object.entries(ans)) if (pid in out && v === it.rep) out[pid]++;
@@ -49,18 +52,22 @@ function uniqueName(s, pid, name) {
 }
 
 function startQuestion(s, i, now) {
-  s.phase = 'question'; s.qi = i; s.startAt = now; s.endsAt = now + s.duration * 1000; s.hurry = false;
+  s.phase = 'question'; s.qi = i; s.startAt = now; s.endsAt = now + s.duration * 1000; s.hurry = false; s.paused = null;
   s.answers[i] = s.answers[i] || {};
 }
 
 function endQuestion(s, now) {
+  s.paused = null;
   if (s.qi + 1 < s.quiz.items.length) startQuestion(s, s.qi + 1, now);
-  else { s.phase = 'correction'; s.ci = 0; s.endsAt = 0; }
+  else toCorrection(s);
 }
+function toCorrection(s) { s.phase = 'correction'; s.ci = 0; s.endsAt = 0; s.paused = null; }
+function toLobby(s) { s.phase = 'lobby'; s.answers = []; s.qi = 0; s.ci = 0; s.endsAt = 0; s.paused = null; s.limit = null; s.hurry = false; }
 
 // Tout le monde (connecté) a répondu : on passe à la question suivante (court délai pour voir sa réponse)
 export const HURRY_MS = 2000;
 function maybeHurry(s, now, online) {
+  if (s.paused) return;
   const ans = s.answers[s.qi] || {};
   const present = s.order.filter(pid => s.players[pid] && online.includes(pid));
   if (present.length && present.every(pid => pid in ans) && s.endsAt - now > HURRY_MS) { s.endsAt = now + HURRY_MS; s.hurry = true; }
@@ -81,7 +88,7 @@ export function handle(s, msg, ctx) {
     }
     case 'answer': {
       if (!pid || !s.players[pid]) return 'Inscrivez-vous d\'abord.';
-      if (s.phase !== 'question' || now >= s.endsAt) return 'Trop tard pour cette question.';
+      if (s.phase !== 'question' || (!s.paused && now >= s.endsAt)) return 'Trop tard pour cette question.';
       if (msg.qi !== undefined && msg.qi !== s.qi) return 'Cette question est terminée.';
       if (typeof msg.v !== 'boolean') return 'Réponse invalide.';
       (s.answers[s.qi] = s.answers[s.qi] || {})[pid] = msg.v;
@@ -106,27 +113,42 @@ export function handle(s, msg, ctx) {
     case 'start': {
       if (s.phase !== 'lobby') return 'Le quiz a déjà commencé.';
       if (!quizReady(s.quiz)) return 'Le quiz est incomplet : chaque affirmation doit avoir sa réponse (Vrai ou Faux).';
-      s.answers = []; startQuestion(s, 0, now); return;
+      s.answers = []; s.limit = null; startQuestion(s, 0, now); return;
+    }
+    case 'pause': { // pause / reprise du chrono pendant une question
+      if (s.phase !== 'question') return;
+      if (s.paused) { s.endsAt = now + s.paused.left; s.paused = null; }
+      else { s.paused = { at: now, left: Math.max(0, s.endsAt - now) }; s.hurry = false; }
+      return;
     }
     case 'more': { // +30 s
       if (s.phase !== 'question') return;
-      s.endsAt = Math.max(s.endsAt, now) + 30000; s.hurry = false; return;
+      if (s.paused) s.paused.left += 30000; else s.endsAt = Math.max(s.endsAt, now) + 30000;
+      s.hurry = false; return;
+    }
+    case 'finish': { // arrêter les questions ici et passer à la correction de celles déjà jouées
+      if (s.phase !== 'question') return;
+      s.limit = s.qi + 1; toCorrection(s); return;
+    }
+    case 'replay': { // recommencer depuis la question 1, mêmes joueurs
+      if (!quizReady(s.quiz)) return 'Pas de quiz à rejouer.';
+      toLobby(s); startQuestion(s, 0, now); return;
     }
     case 'skip': { // question suivante tout de suite
       if (s.phase !== 'question') return;
       endQuestion(s, now); return;
     }
     case 'corr': { // navigation dans la correction : dir = 1 ou -1
-      if (s.phase === 'ranking' && msg.dir < 0) { s.phase = 'correction'; s.ci = s.quiz.items.length - 1; return; }
+      if (s.phase === 'ranking' && msg.dir < 0) { s.phase = 'correction'; s.ci = played(s) - 1; return; }
       if (s.phase !== 'correction') return;
       const n = s.ci + (msg.dir < 0 ? -1 : 1);
       if (n < 0) return;
-      if (n >= s.quiz.items.length) s.phase = 'ranking'; else s.ci = n;
+      if (n >= played(s)) s.phase = 'ranking'; else s.ci = n;
       return;
     }
     case 'ranking': { if (s.phase === 'correction') s.phase = 'ranking'; return; }
-    case 'restart': { // retour à l'accueil : mêmes joueurs, même quiz, réponses effacées
-      s.phase = 'lobby'; s.answers = []; s.qi = 0; s.ci = 0; s.endsAt = 0; return;
+    case 'restart': { // arrêt : retour à l'accueil, mêmes joueurs, même quiz, réponses effacées
+      toLobby(s); return;
     }
     case 'kick': {
       const p = String(msg.pid || '');
@@ -140,19 +162,20 @@ export function handle(s, msg, ctx) {
 }
 
 export function tick(s, now) {
-  if (s.phase === 'question' && now >= s.endsAt) { endQuestion(s, now); return true; }
+  if (s.phase === 'question' && !s.paused && now >= s.endsAt) { endQuestion(s, now); return true; }
   return false;
 }
-export const nextDeadline = s => (s.phase === 'question' ? s.endsAt : 0);
+export const nextDeadline = s => (s.phase === 'question' && !s.paused ? s.endsAt : 0);
 
 // Ce que chaque écran a le droit de voir (les réponses ne partent jamais vers les téléphones avant la correction)
 export function view(s, att, { online = [] } = {}) {
   const items = s.quiz ? s.quiz.items : [];
-  const n = items.length;
+  const n = s.phase === 'correction' || s.phase === 'ranking' ? played(s) : items.length;
   const isTv = att.role === 'tv';
   const cur = s.answers[s.qi] || {};
   const base = { code: s.code, phase: s.phase, theme: s.quiz ? s.quiz.theme : '', n, qi: s.qi, ci: s.ci,
-    duration: s.duration, startAt: s.startAt, endsAt: s.endsAt, hurry: s.hurry, now: Date.now() };
+    duration: s.duration, startAt: s.startAt, endsAt: s.endsAt, hurry: s.hurry, now: Date.now(),
+    paused: s.paused ? { left: s.paused.left } : null, total: items.length };
   base.players = s.order.filter(p => s.players[p]).map(p => ({
     pid: isTv ? p : undefined, name: s.players[p].name, online: online.includes(p),
     answered: s.phase === 'question' ? p in cur : undefined

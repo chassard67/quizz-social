@@ -17,8 +17,10 @@ Chaque `git push` sur `main` redéploie.
 2. **Récupérer le quiz** : coller l'adresse de l'article RF Paye (ex. `https://rfpaye.grouperf.com/article/0375/ms/20261105193024616.html`) puis « Récupérer ». En secours : déposer le PDF du numéro, la page du quiz est trouvée toute seule.
 3. **Relire** : thème, rubriques, affirmations, réponse VRAI/FAUX et explication sont modifiables. Les réponses sont visibles à cette étape.
 4. **✔ Valider et afficher le QR code** : grand QR code, les prénoms s'affichent au fur et à mesure.
-5. **▶ Lancer le quiz** une fois tout le monde connecté : chaque affirmation dure 1 min (réglable), lecture comprise. Les joueurs peuvent changer d'avis jusqu'à la fin du temps ; dès que tout le monde a répondu, on passe à la suivante (2 s plus tard). Boutons « +30 s » et « Question suivante ». Le bouton **📱 QR code** (ou la touche Q) réaffiche le QR code à tout moment pour un retardataire.
+5. **▶ Lancer le quiz** une fois tout le monde connecté : chaque affirmation dure 1 min (réglable), lecture comprise. Les joueurs peuvent changer d'avis jusqu'à la fin du temps ; dès que tout le monde a répondu, on passe à la suivante (2 s plus tard). Boutons « ⏸ Pause » (ou touche P / Espace : chrono figé), « +30 s » et « Question suivante ». L'affirmation s'affiche aussi sur chaque téléphone, au-dessus des boutons VRAI / FAUX. Le bouton **📱 QR code** (ou la touche Q) réaffiche le QR code à tout moment pour un retardataire.
 6. **Correction** affirmation par affirmation (bonne réponse, explication RF, qui a eu bon), avec ◀ ▶ ou les flèches du clavier, puis **classement** : 1 point par bonne réponse, ex æquo au même rang.
+
+**⏹ Partie…** (pendant le quiz, la correction ou le classement) : terminer ici (correction et classement des affirmations déjà jouées), recommencer depuis la question 1, arrêter et revenir au QR code, changer de quiz en gardant les joueurs, ou nouvelle partie (nouveau QR code).
 
 On peut rejoindre en cours de route. Un téléphone en veille se reconnecte en revenant sur la page. Seul l'écran qui a créé la partie l'anime ; il la retrouve après un rechargement. « Rejouer » garde les joueurs, « Nouvelle partie » repart de zéro.
 

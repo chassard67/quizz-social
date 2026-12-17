@@ -62,4 +62,15 @@ assert.equal(r2[2].rank, 3);
 H({ t: 'corr', dir: -1 }); assert.equal(s.phase, 'correction'); assert.equal(s.ci, 2);
 H({ t: 'restart' }); assert.equal(s.phase, 'lobby'); assert.equal(Object.keys(s.players).length, 4);
 H({ t: 'kick', pid: 'p2' }); assert.equal(s.players.p2, undefined);
+// pause, reprise, arrêt anticipé, rejouer
+H({ t: 'quiz', quiz }); H({ t: 'start' });
+t += 10000; H({ t: 'pause' });
+assert.equal(G.nextDeadline(s), 0); assert.equal(G.tick(s, t + 999999), false);
+t += 300000; assert.equal(P('p1', { t: 'answer', v: true }, ['p1']), undefined, 'réponse possible en pause');
+H({ t: 'pause' }); assert.equal(s.endsAt, t + 50000, 'le chrono reprend où il était');
+G.tick(s, s.endsAt); assert.equal(s.qi, 1);
+H({ t: 'finish' }); assert.equal(s.phase, 'correction');
+assert.equal(G.view(s, { role: 'tv', host: true }, {}).n, 2, 'on ne corrige que les 2 premières');
+H({ t: 'corr', dir: 1 }); H({ t: 'corr', dir: 1 }); assert.equal(s.phase, 'ranking');
+H({ t: 'replay' }); assert.equal(s.phase, 'question'); assert.equal(s.qi, 0); assert.equal(s.limit, null);
 console.log('engine ok');

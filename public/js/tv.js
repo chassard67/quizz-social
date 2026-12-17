@@ -214,6 +214,7 @@ function drawQuestion() {
     <div class="meta"><span>Question ${S.qi + 1} / ${S.n}</span><span>${esc(it.num || '')}</span></div>
     <div class="rubq">${esc(it.rub || '')}</div>
     <div class="stmt">${esc(it.texte)}</div>
+    <div id="pauseBanner" class="pauseBanner hidden">⏸ PAUSE</div>
     <div class="timer" id="tbar"><i></i></div>
     <div class="bottom">
       <span class="secs" id="secs"></span>
@@ -276,9 +277,9 @@ function drawCtrl() {
   let h = '';
   const qrBtn = S.phase !== 'lobby' ? `<button class="ghost" id="cQr">📱 QR code</button>` : '';
   if (S.phase === 'lobby' && lobbyView === 'welcome') h = `<button class="ghost" id="cPrep">✏️ Retour à la préparation</button><button class="primary" id="cStart" ${S.ready ? '' : 'disabled'} style="font-size:1.25em;padding:.7em 1.4em">▶ Lancer le quiz${S.players.length ? ` (${S.players.length} joueur${S.players.length > 1 ? 's' : ''})` : ''}</button>`;
-  else if (S.phase === 'question') h = qrBtn + `<button class="ghost" id="cMore">+30 s</button><button id="cSkip">${S.qi + 1 < S.n ? 'Question suivante ⏭' : 'Terminer ⏭'}</button>`;
-  else if (S.phase === 'correction') h = qrBtn + `<button class="ghost" id="cPrev" ${S.ci ? '' : 'disabled'}>◀ Précédente</button><button class="primary" id="cNext">${S.ci + 1 < S.n ? 'Suivante ▶' : 'Voir le classement 🏆'}</button>`;
-  else if (S.phase === 'ranking') h = qrBtn + `<button class="ghost" id="cBack">◀ Correction</button><button class="ghost" id="cAgain">🔁 Rejouer (mêmes joueurs)</button><button class="ghost" id="cNew">Nouvelle partie</button>`;
+  else if (S.phase === 'question') h = qrBtn + `<button class="ghost" id="cMenu">⏹ Partie…</button><button class="ghost" id="cMore">+30 s</button><button class="${S.paused ? 'primary' : ''}" id="cPause">${S.paused ? '▶ Reprendre' : '⏸ Pause'}</button><button id="cSkip">${S.qi + 1 < S.n ? 'Question suivante ⏭' : 'Terminer ⏭'}</button>`;
+  else if (S.phase === 'correction') h = qrBtn + `<button class="ghost" id="cMenu">⏹ Partie…</button><button class="ghost" id="cPrev" ${S.ci ? '' : 'disabled'}>◀ Précédente</button><button class="primary" id="cNext">${S.ci + 1 < S.n ? 'Suivante ▶' : 'Voir le classement 🏆'}</button>`;
+  else if (S.phase === 'ranking') h = qrBtn + `<button class="ghost" id="cBack">◀ Correction</button><button class="primary" id="cMenu">⏹ Partie…</button>`;
   if (c.dataset.h === h) return;
   c.dataset.h = h; c.innerHTML = h;
   const on = (id, f) => { const b = $('#' + id); if (b) b.onclick = f; };
@@ -290,8 +291,35 @@ function drawCtrl() {
   on('cPrev', () => send({ t: 'corr', dir: -1 }));
   on('cNext', () => send({ t: 'corr', dir: 1 }));
   on('cBack', () => send({ t: 'corr', dir: -1 }));
-  on('cAgain', () => { if (confirm('Revenir à l\'accueil avec les mêmes joueurs ? Les réponses seront effacées.')) { lobbyView = 'welcome'; send({ t: 'restart' }); } });
-  on('cNew', newQuiz);
+  on('cPause', () => send({ t: 'pause' }));
+  on('cMenu', gameMenu);
+}
+
+// Menu « Partie » : arrêter, recommencer, changer de quiz…
+function gameMenu() {
+  if ($('#menuOverlay')) return;
+  const q = S.phase === 'question';
+  const opts = [
+    q && ['finish', '🏁 Terminer ici', `Correction et classement des ${S.qi + 1} affirmation${S.qi ? 's' : ''} déjà jouée${S.qi ? 's' : ''}`],
+    ['replay', '🔁 Recommencer le quiz', 'Depuis la question 1, mêmes joueurs, réponses effacées'],
+    ['lobby', '⏹ Arrêter et revenir au QR code', 'Mêmes joueurs et même quiz ; on relancera plus tard'],
+    ['change', '📝 Changer de quiz', 'Retour à la préparation, les joueurs restent connectés'],
+    ['new', '🆕 Nouvelle partie', 'Tout repart de zéro : nouveau QR code, les joueurs doivent rescanner']
+  ].filter(Boolean);
+  const o = document.createElement('div'); o.id = 'menuOverlay';
+  o.innerHTML = `<div class="menu"><h2>Partie</h2>${opts.map(([k, t, d]) => `<button data-k="${k}"><b>${t}</b><span class="mute">${d}</span></button>`).join('')}<button data-k="cancel" class="ghost">Annuler</button></div>`;
+  o.onclick = e => {
+    const b = e.target.closest('button');
+    if (!b && e.target !== o) return;
+    const k = b ? b.dataset.k : 'cancel';
+    o.remove();
+    if (k === 'finish') send({ t: 'finish' });
+    else if (k === 'replay') send({ t: 'replay' });
+    else if (k === 'lobby') { lobbyView = 'welcome'; rendered = ''; send({ t: 'restart' }); }
+    else if (k === 'change') { lobbyView = 'prep'; rendered = ''; send({ t: 'restart' }); }
+    else if (k === 'new') newQuiz();
+  };
+  document.body.appendChild(o);
 }
 
 // QR code par-dessus l'écran, à tout moment (pour un retardataire) : bouton 📱 ou touche Q
@@ -316,9 +344,10 @@ function start() {
 function frame() {
   requestAnimationFrame(frame);
   if (!S || S.phase !== 'question') { lastTickSec = null; return; }
-  const left = Math.max(0, S.endsAt - serverNow()), total = Math.max(1, S.endsAt - S.startAt);
+  const left = S.paused ? S.paused.left : Math.max(0, S.endsAt - serverNow());
   const bar = $('#tbar'); if (!bar) return;
-  bar.firstElementChild.style.width = (100 * left / Math.max(total, S.duration * 1000)).toFixed(2) + '%';
+  bar.firstElementChild.style.width = Math.min(100, 100 * left / (S.duration * 1000)).toFixed(2) + '%';
+  const pb = $('#pauseBanner'); if (pb) pb.classList.toggle('hidden', !S.paused);
   const sec = Math.ceil(left / 1000);
   bar.classList.toggle('low', sec <= 10);
   const el = $('#secs'); if (el) el.textContent = sec + ' s';
@@ -334,6 +363,7 @@ requestAnimationFrame(frame);
 addEventListener('keydown', e => {
   if (!S || !host() || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
   if ((e.key === 'q' || e.key === 'Q') && S.phase !== 'lobby') toggleQr();
+  if ((e.key === 'p' || e.key === 'P' || e.key === ' ') && S.phase === 'question') { e.preventDefault(); send({ t: 'pause' }); }
   if (S.phase === 'correction' || S.phase === 'ranking') {
     if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); if (S.phase === 'correction') send({ t: 'corr', dir: 1 }); }
     if (e.key === 'ArrowLeft') send({ t: 'corr', dir: -1 });
