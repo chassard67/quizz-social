@@ -58,8 +58,8 @@ function endQuestion(s, now) {
   else { s.phase = 'correction'; s.ci = 0; s.endsAt = 0; }
 }
 
-// Tout le monde (connecté) a répondu : il reste 5 s pour changer d'avis
-export const HURRY_MS = 5000;
+// Tout le monde (connecté) a répondu : on passe à la question suivante (court délai pour voir sa réponse)
+export const HURRY_MS = 2000;
 function maybeHurry(s, now, online) {
   const ans = s.answers[s.qi] || {};
   const present = s.order.filter(pid => s.players[pid] && online.includes(pid));

@@ -34,7 +34,7 @@ assert.equal(s.answers[0].p1, true);
 P('p2', { t: 'answer', v: false });
 assert.equal(s.endsAt, t + 60000, 'pas tout le monde');
 P('p3', { t: 'answer', v: true });
-assert.equal(s.endsAt, t + G.HURRY_MS, 'tout le monde a répondu → 5 s');
+assert.equal(s.endsAt, t + G.HURRY_MS, 'tout le monde a répondu → suite');
 t += G.HURRY_MS;
 assert.ok(P('p2', { t: 'answer', v: true }), 'trop tard');
 assert.equal(G.tick(s, t), true); assert.equal(s.qi, 1);

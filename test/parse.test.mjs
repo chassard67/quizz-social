@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { parseHTML } from 'linkedom';
-import { parseRfDocument, sentenceCase, joinLines } from '../public/js/parse.js';
+import { parseRfDocument, sentenceCase, joinLines, decodeHtml } from '../public/js/parse.js';
 assert.equal(sentenceCase("L'AvAntAGe en nAtURe véHIcULe"), "L'avantage en nature véhicule");
 assert.equal(sentenceCase('HEURES DE DÉLÉGATION'), 'Heures de délégation');
 assert.equal(joinLines("l'em-", 'ployeur'), "l'employeur");
@@ -19,4 +19,10 @@ const q = parseRfDocument(document);
 assert.equal(q.theme, 'Le reçu pour solde de tout compte');
 assert.deepEqual(q.items.map(i => [i.num, i.rub, i.rep]), [['1/a', 'Délivrance du reçu', false], ['1/b', 'Délivrance du reçu', true], ['2/a', 'Mentions du reçu', false]]);
 assert.equal(q.items[0].expl, 'L’employeur doit délivrer un reçu (c. trav. art. L. 1234-20).');
+// page RF en Windows-1252 / ISO-8859-1
+const latin = Uint8Array.from([...'<html><head><meta charset="iso-8859-1"></head><body>o\xf9 \xe0 d\xe9livrer re\xe7u</body></html>'].map(c => c.charCodeAt(0)));
+assert.ok(decodeHtml(latin.buffer, 'text/html').includes('où à délivrer reçu'));
+assert.ok(decodeHtml(latin.buffer, 'text/html; charset=ISO-8859-1').includes('où à délivrer reçu'));
+assert.ok(decodeHtml(latin.buffer, 'text/html; charset=utf-8').includes('où à délivrer reçu'), 'annoncé UTF-8 à tort');
+assert.ok(decodeHtml(new TextEncoder().encode('<p>où reçu</p>').buffer, '').includes('où reçu'));
 console.log('parse ok');

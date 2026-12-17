@@ -82,3 +82,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .rank li.p2 { background: linear-gradient(90deg, #4A5262, var(--panel)); }
 .rank li.p3 { background: linear-gradient(90deg, #5A3A22, var(--panel)); }
 .home { flex: 1; display: grid; place-items: center; }
+
+#qrOverlay { position: fixed; inset: 0; background: #000a; display: grid; place-items: center; z-index: 30; cursor: pointer; }
+#qrOverlay .qrbox { width: min(34em, 70vh); padding: 1.4em; }
+#qrOverlay .qrbox .url { font-size: 1.5em; }

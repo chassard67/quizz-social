@@ -88,7 +88,7 @@ function update() {
     vf.classList.toggle('dim', a !== undefined);
     vf.querySelector('.v').classList.toggle('on', a === true);
     vf.querySelector('.f').classList.toggle('on', a === false);
-    $('#hint').textContent = a === undefined ? 'Lisez l\'affirmation sur la télé.' : S.hurry ? 'Tout le monde a répondu : dernières secondes pour changer d\'avis !' : 'Réponse enregistrée. Vous pouvez changer d\'avis jusqu\'à la fin du temps.';
+    $('#hint').textContent = a === undefined ? 'Lisez l\'affirmation sur la télé.' : S.hurry ? 'Tout le monde a répondu : question suivante !' : 'Réponse enregistrée. Vous pouvez changer d\'avis jusqu\'à la fin du temps.';
   }
 }
 

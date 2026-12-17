@@ -36,7 +36,8 @@ export default {
           'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
           'Accept': 'text/html,application/xhtml+xml', 'Accept-Language': 'fr-FR,fr;q=0.9' }, redirect: 'follow' });
         if (!r.ok) return new Response(`Le site RF a répondu ${r.status}.`, { status: 502 });
-        return new Response(await r.text(), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+        // octets bruts + jeu de caractères d'origine : la page RF n'est pas forcément en UTF-8, la TV décode
+        return new Response(await r.arrayBuffer(), { headers: { 'Content-Type': 'application/octet-stream', 'X-Source-Type': r.headers.get('Content-Type') || '', 'Cache-Control': 'no-store' } });
       } catch (e) { return new Response('Impossible de joindre le site RF.', { status: 502 }); }
     }
 

@@ -93,3 +93,16 @@ export function parseRfDocument(doc) {
   });
   return { theme, items };
 }
+
+// Décodage selon le jeu de caractères annoncé (en-tête HTTP, sinon <meta charset>), UTF-8 par défaut
+export function decodeHtml(buf, type) {
+  const bytes = new Uint8Array(buf);
+  let cs = (/charset=["']?([\w-]+)/i.exec(type || '') || [])[1];
+  if (!cs) { const head = new TextDecoder('latin1').decode(bytes.slice(0, 4096)); cs = (/<meta[^>]+charset=["']?([\w-]+)/i.exec(head) || [])[1]; }
+  let dec;
+  try { dec = new TextDecoder(cs || 'utf-8'); } catch { dec = new TextDecoder('utf-8'); }
+  const txt = dec.decode(bytes);
+  // annoncé UTF-8 mais illisible (caractères �) : on retente en Windows-1252
+  return txt.includes('\ufffd') && dec.encoding === 'utf-8' ? new TextDecoder('windows-1252').decode(bytes) : txt;
+}
+

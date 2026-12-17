@@ -1,7 +1,7 @@
 // Écran TV : préparation du quiz, QR code, questions, correction, classement.
 // Seul l'écran qui a créé la partie l'anime ; une autre TV sur la même partie est spectatrice.
 import { $, esc, uid, store, connect, keepAwake, toast, serverNow, audioUnlock, sfx } from './common.js';
-import { parseRfDocument, findQuizPage, parseQuizLines } from './parse.js';
+import { parseRfDocument, findQuizPage, parseQuizLines, decodeHtml } from './parse.js';
 import { pdfPageLines } from './pdflines.js';
 
 const EXAMPLE_URL = 'https://rfpaye.grouperf.com/article/0375/ms/20261105193024616.html';
@@ -54,9 +54,8 @@ async function importUrl(u) {
   setBusy(true);
   try {
     const r = await fetch('/api/rf?url=' + encodeURIComponent(u));
-    const txt = await r.text();
-    if (!r.ok) throw new Error(txt);
-    const q = parseRfDocument(new DOMParser().parseFromString(txt, 'text/html'));
+    if (!r.ok) throw new Error(await r.text());
+    const q = parseRfDocument(new DOMParser().parseFromString(decodeHtml(await r.arrayBuffer(), r.headers.get('X-Source-Type')), 'text/html'));
     loadQuiz({ ...q, source: u });
   } catch (e) { toast((e.message || 'Échec') + ' — vous pouvez aussi déposer le PDF du numéro.', 'error', 7000); }
   setBusy(false);
@@ -135,15 +134,18 @@ function drawPrep() {
       <div class="card" id="editor"></div>
     </div>
     <div class="side">
-      <div class="qrbox"><img alt="QR code" src="${qrImg()}"><div class="url">${esc(joinUrl())}</div></div>
-      <div class="card"><h2>Joueurs <span class="mute" id="pcount"></span></h2><div class="players" id="plist"></div></div>
       <div class="card">
         <h2>Durée par affirmation</h2>
         <div class="row"><input id="dur" type="number" min="10" max="600" step="5" value="${S.duration}" style="width:6em;flex:none"> <span class="mute">secondes, lecture comprise</span></div>
+        <p class="mute" style="margin:.6em 0 0;font-size:.9em">Quand tout le monde a répondu, on passe tout de suite à la suivante.</p>
       </div>
-      <button class="ghost" id="toWelcome">👀 Afficher l'accueil des joueurs</button>
-      <button class="primary" id="start" style="font-size:1.2em;padding:.8em">▶ Lancer le quiz</button>
-      <div class="why" id="why"></div>
+      <div class="card">
+        <h2>3. Valider</h2>
+        <p class="mute" style="margin-top:0">Une fois le quiz relu, affichez le QR code pour que les joueurs se connectent.</p>
+        <button class="primary" id="validate" style="width:100%;font-size:1.1em;padding:.8em">✔ Valider et afficher le QR code</button>
+        <div class="why" id="why" style="margin-top:.6em"></div>
+      </div>
+      <div class="card"><h2>Joueurs déjà connectés <span class="mute" id="pcount"></span></h2><div class="players" id="plist"></div></div>
       <button class="ghost" id="newq">Nouvelle partie</button>
     </div>
   </div>`;
@@ -155,8 +157,7 @@ function drawPrep() {
   drop.ondragleave = () => drop.classList.remove('over');
   drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); importPdf(e.dataTransfer.files[0]); };
   $('#dur').onchange = e => send({ t: 'duration', sec: Number(e.target.value) });
-  $('#toWelcome').onclick = () => { lobbyView = 'welcome'; render(); };
-  $('#start').onclick = start;
+  $('#validate').onclick = () => { clearTimeout(pushTimer); send({ t: 'quiz', quiz }); lobbyView = 'welcome'; render(); };
   $('#newq').onclick = newQuiz;
   drawEditor();
 }
@@ -199,7 +200,8 @@ function drawWelcome() {
     <div class="qrbox"><img alt="QR code" src="${qrImg()}"><div class="url">${esc(joinUrl())}</div></div>
     <div>
       <h1>${S.theme ? esc(S.theme) : 'Quizz social'}</h1>
-      <p class="mute" style="font-size:1.3em">Scannez le QR code avec votre téléphone et entrez votre prénom.<br>${S.n ? `${S.n} affirmations, vrai ou faux ?` : ''}</p>
+      <p class="mute" style="font-size:1.3em">Scannez le QR code avec votre téléphone et entrez votre prénom.<br>${S.n ? `${S.n} affirmations : vrai ou faux ?` : ''}</p>
+      <h3 style="margin:1.2em 0 0">Connectés : <span id="pcount"></span></h3>
       <div class="players" id="plist"></div>
     </div>
   </div>`;
@@ -256,15 +258,14 @@ function update() {
   const pc = $('#pcount'); if (pc) pc.textContent = `(${S.players.length})`;
   if (S.phase === 'question') {
     const c = $('#count'), done = S.players.filter(p => p.answered).length;
-    if (c) c.innerHTML = `${done} / ${S.players.length} ont répondu${S.hurry ? ' · <span class="hurry">tout le monde a répondu !</span>' : ''}`;
+    if (c) c.innerHTML = `${done} / ${S.players.length} ont répondu${S.hurry ? ' · <span class="hurry">tout le monde a répondu, on passe à la suite !</span>' : ''}`;
   }
   if (S.phase === 'lobby' && host() && lobbyView === 'prep') {
     const why = !quiz || !quiz.items.length ? 'Récupérez d\'abord un quiz.'
       : quiz.items.some(it => it.rep === null) ? 'Chaque affirmation doit avoir sa réponse (VRAI ou FAUX).'
-      : quiz.items.some(it => !String(it.texte).trim()) ? 'Une affirmation est vide.'
-      : !S.players.length ? 'Aucun joueur inscrit (vous pouvez lancer quand même pour tester).' : '';
+      : quiz.items.some(it => !String(it.texte).trim()) ? 'Une affirmation est vide.' : '';
     $('#why').textContent = why;
-    $('#start').disabled = !quiz || !quiz.items.length || quiz.items.some(it => it.rep === null || !String(it.texte).trim());
+    $('#validate').disabled = !!why;
   }
   drawCtrl();
 }
@@ -273,14 +274,16 @@ function drawCtrl() {
   const c = $('#ctrl');
   if (!host()) { c.innerHTML = ''; return; }
   let h = '';
-  if (S.phase === 'lobby' && lobbyView === 'welcome') h = `<button class="ghost" id="cPrep">✏️ Préparation</button><button class="primary" id="cStart" ${S.ready ? '' : 'disabled'}>▶ Lancer le quiz</button>`;
-  else if (S.phase === 'question') h = `<button class="ghost" id="cMore">+30 s</button><button id="cSkip">${S.qi + 1 < S.n ? 'Question suivante ⏭' : 'Terminer ⏭'}</button>`;
-  else if (S.phase === 'correction') h = `<button class="ghost" id="cPrev" ${S.ci ? '' : 'disabled'}>◀ Précédente</button><button class="primary" id="cNext">${S.ci + 1 < S.n ? 'Suivante ▶' : 'Voir le classement 🏆'}</button>`;
-  else if (S.phase === 'ranking') h = `<button class="ghost" id="cBack">◀ Correction</button><button class="ghost" id="cAgain">🔁 Rejouer (mêmes joueurs)</button><button class="ghost" id="cNew">Nouvelle partie</button>`;
+  const qrBtn = S.phase !== 'lobby' ? `<button class="ghost" id="cQr">📱 QR code</button>` : '';
+  if (S.phase === 'lobby' && lobbyView === 'welcome') h = `<button class="ghost" id="cPrep">✏️ Retour à la préparation</button><button class="primary" id="cStart" ${S.ready ? '' : 'disabled'} style="font-size:1.25em;padding:.7em 1.4em">▶ Lancer le quiz${S.players.length ? ` (${S.players.length} joueur${S.players.length > 1 ? 's' : ''})` : ''}</button>`;
+  else if (S.phase === 'question') h = qrBtn + `<button class="ghost" id="cMore">+30 s</button><button id="cSkip">${S.qi + 1 < S.n ? 'Question suivante ⏭' : 'Terminer ⏭'}</button>`;
+  else if (S.phase === 'correction') h = qrBtn + `<button class="ghost" id="cPrev" ${S.ci ? '' : 'disabled'}>◀ Précédente</button><button class="primary" id="cNext">${S.ci + 1 < S.n ? 'Suivante ▶' : 'Voir le classement 🏆'}</button>`;
+  else if (S.phase === 'ranking') h = qrBtn + `<button class="ghost" id="cBack">◀ Correction</button><button class="ghost" id="cAgain">🔁 Rejouer (mêmes joueurs)</button><button class="ghost" id="cNew">Nouvelle partie</button>`;
   if (c.dataset.h === h) return;
   c.dataset.h = h; c.innerHTML = h;
   const on = (id, f) => { const b = $('#' + id); if (b) b.onclick = f; };
   on('cPrep', () => { lobbyView = 'prep'; render(); });
+  on('cQr', toggleQr);
   on('cStart', start);
   on('cMore', () => send({ t: 'more' }));
   on('cSkip', () => { if (confirm('Passer à la suite sans attendre la fin du temps ?')) send({ t: 'skip' }); });
@@ -289,6 +292,16 @@ function drawCtrl() {
   on('cBack', () => send({ t: 'corr', dir: -1 }));
   on('cAgain', () => { if (confirm('Revenir à l\'accueil avec les mêmes joueurs ? Les réponses seront effacées.')) { lobbyView = 'welcome'; send({ t: 'restart' }); } });
   on('cNew', newQuiz);
+}
+
+// QR code par-dessus l'écran, à tout moment (pour un retardataire) : bouton 📱 ou touche Q
+function toggleQr() {
+  let o = $('#qrOverlay');
+  if (o) { o.remove(); return; }
+  o = document.createElement('div'); o.id = 'qrOverlay';
+  o.innerHTML = `<div class="qrbox"><img alt="QR code" src="${qrImg()}"><div class="url">${esc(joinUrl())}</div><p class="mute" style="margin:.4em 0 0">Touchez pour fermer</p></div>`;
+  o.onclick = () => o.remove();
+  document.body.appendChild(o);
 }
 
 function start() {
@@ -320,6 +333,7 @@ requestAnimationFrame(frame);
 // clavier : → ou Espace = suivant, ← = précédent (pendant la correction)
 addEventListener('keydown', e => {
   if (!S || !host() || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if ((e.key === 'q' || e.key === 'Q') && S.phase !== 'lobby') toggleQr();
   if (S.phase === 'correction' || S.phase === 'ranking') {
     if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); if (S.phase === 'correction') send({ t: 'corr', dir: 1 }); }
     if (e.key === 'ArrowLeft') send({ t: 'corr', dir: -1 });
